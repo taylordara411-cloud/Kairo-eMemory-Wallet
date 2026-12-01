@@ -1,0 +1,13 @@
+# Kairo AI Memory Wallet sensitive local files
+kairo_wallet.key
+kairo_vault.enc
+biometric_users.json
+*.key
+*.enc
+
+# Python cache and environment files
+__pycache__/
+*.py[cod]
+.env
+venv/
+.venv/
