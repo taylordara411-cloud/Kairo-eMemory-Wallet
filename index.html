@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kairo — AI Memory Wallet</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.25);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --danger: #f43f5e;
+      --success: #10b981;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      padding: 20px;
+    }
+    .phone-frame {
+      width: 100%;
+      max-width: 440px;
+      background: var(--card);
+      border-radius: 28px;
+      padding: 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+      border: 1px solid #334155;
+    }
+    header {
+      text-align: center;
+      border-bottom: 1px solid #334155;
+      padding-bottom: 16px;
+      margin-bottom: 20px;
+    }
+    h1 { margin: 0; font-size: 1.5rem; color: var(--accent); }
+    .subtitle { font-size: 0.85rem; color: var(--muted); margin-top: 4px; }
+    .kairo-bubble {
+      background: #0f172a;
+      border-left: 4px solid var(--accent);
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 0.92rem;
+      line-height: 1.4;
+      margin-bottom: 18px;
+    }
+    .bio-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    input, button {
+      width: 100%;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid #334155;
+      font-size: 0.95rem;
+    }
+    input {
+      background: #0f172a;
+      color: var(--text);
+      margin-bottom: 10px;
+    }
+    button {
+      background: var(--accent);
+      color: #0f172a;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+      transition: 0.2s;
+    }
+    button:hover { opacity: 0.9; }
+    button.secondary {
+      background: #334155;
+      color: var(--text);
+      margin-top: 6px;
+    }
+    .entry-card {
+      background: #0f172a;
+      border-radius: 14px;
+      padding: 14px;
+      margin-top: 14px;
+      border: 1px solid #334155;
+    }
+    .entry-title {
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: var(--accent);
+      text-transform: capitalize;
+    }
+    .audit {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 8px;
+      line-height: 1.4;
+    }
+    footer {
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 24px;
+    }
+  </style>
+</head>
+<body>
+  <div class="phone-frame">
+    <header>
+      <h1>Kairo AI Memory Wallet</h1>
+      <div class="subtitle">Biometric Voice Credential Guardian</div>
+    </header>
+
+    <div class="kairo-bubble" id="kairoMessage">
+      "Scan your fingerprint ID below to unlock your Memory Wallet."
+    </div>
+
+    <div class="bio-bar">
+      <input type="text" id="bioUser" placeholder="Fingerprint ID (e.g., Dara FP-01)" style="margin-bottom:0;" />
+      <button onclick="verifyBio()" style="width: 45%;">Scan</button>
+    </div>
+
+    <div id="vaultControls" style="display:none;">
+      <input type="text" id="service" placeholder="Account or ID (e.g., Bank, Passport)" />
+      <input type="text" id="loginId" placeholder="Username or ID Number" />
+      <input type="password" id="password" placeholder="Password or PIN" />
+      <input type="text" id="hint" placeholder="Memory Cue / Story to help recall" />
+      <button onclick="saveEntry()">Save / Replace Password</button>
+
+      <div id="entriesList"></div>
+    </div>
+
+    <footer>
+      Copyright © 2026 DARA TAYLOR. All rights reserved.
+    </footer>
+  </div>
+
+  <script>
+    let activeUser = null;
+    const memoryVault = {};
+
+    function speak(text) {
+      document.getElementById("kairoMessage").textContent = `"${text}"`;
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        window.speechSynthesis.speak(utterance);
+      }
+    }
+
+    function verifyBio() {
+      const input = document.getElementById("bioUser").value.trim();
+      if (!input) {
+        speak("Please enter or scan a valid fingerprint signature first.");
+        return;
+      }
+      activeUser = input;
+      document.getElementById("vaultControls").style.display = "block";
+      speak(`Fingerprint verified for ${activeUser}. Kairo is ready to help you store or recall credentials.`);
+    }
+
+    function saveEntry() {
+      const service = document.getElementById("service").value.trim().toLowerCase();
+      const loginId = document.getElementById("loginId").value.trim();
+      const password = document.getElementById("password").value.trim();
+      const hint = document.getElementById("hint").value.trim();
+      const now = new Date().toLocaleString();
+
+      if (!service || !loginId || !password) {
+        speak("Please fill in the account name, ID, and password.");
+        return;
+      }
+
+      if (memoryVault[service]) {
+        const createdBy = memoryVault[service].createdBy;
+        const createdAt = memoryVault[service].createdAt;
+        memoryVault[service] = {
+          loginId,
+          password, // Old password permanently overwritten/deleted
+          hint,
+          createdBy,
+          createdAt,
+          updatedBy: activeUser,
+          updatedAt: now
+        };
+        speak(`Updated ${service}. Old password permanently deleted on ${now} by ${activeUser}.`);
+      } else {
+        memoryVault[service] = {
+          loginId,
+          password,
+          hint,
+          createdBy: activeUser,
+          createdAt: now,
+          updatedBy: activeUser,
+          updatedAt: now
+        };
+        speak(`Saved ${service} under fingerprint ID ${activeUser} on ${now}.`);
+      }
+
+      document.getElementById("service").value = "";
+      document.getElementById("loginId").value = "";
+      document.getElementById("password").value = "";
+      document.getElementById("hint").value = "";
+      renderVault();
+    }
+
+    function speakHint(service) {
+      const item = memoryVault[service];
+      speak(`Memory cue for ${service}: ${item.hint || "No hint saved."}`);
+    }
+
+    function speakFull(service) {
+      const item = memoryVault[service];
+      speak(`For ${service}, your ID is ${item.loginId}, and your password is ${item.password}.`);
+    }
+
+    function renderVault() {
+      const container = document.getElementById("entriesList");
+      container.innerHTML = "";
+      for (const [service, item] of Object.entries(memoryVault)) {
+        container.innerHTML += `
+          <div class="entry-card">
+            <div class="entry-title">${service}</div>
+            <button class="secondary" onclick="speakHint('${service}')">Hear Memory Hint</button>
+            <button class="secondary" onclick="speakFull('${service}')">Speak Full ID & Password</button>
+            <div class="audit">
+              Created by: ${item.createdBy} (${item.createdAt})<br/>
+              Last updated by: ${item.updatedBy} (${item.updatedAt})
+            </div>
+          </div>
+        `;
+      }
+    }
+  </script>
+</body>
+</html>
