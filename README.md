@@ -1,4 +1,4 @@
-# Arad — AI Memory Wallet
+# Kairo — AI Memory Wallet
 
 > **Live Web & Mobile Demo:** [Launch Kairo AI Memory Wallet](https://github.io)
 
