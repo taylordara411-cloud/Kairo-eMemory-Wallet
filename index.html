@@ -9,11 +9,8 @@
       --bg: #0f172a;
       --card: #1e293b;
       --accent: #38bdf8;
-      --accent-glow: rgba(56, 189, 248, 0.25);
       --text: #f8fafc;
       --muted: #94a3b8;
-      --danger: #f43f5e;
-      --success: #10b981;
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body {
@@ -37,10 +34,34 @@
       text-align: center;
       border-bottom: 1px solid #334155;
       padding-bottom: 16px;
-      margin-bottom: 20px;
+      margin-bottom: 16px;
     }
     h1 { margin: 0; font-size: 1.5rem; color: var(--accent); }
     .subtitle { font-size: 0.85rem; color: var(--muted); margin-top: 4px; }
+    .voice-settings {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 16px;
+      font-size: 0.85rem;
+    }
+    .voice-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .voice-row:last-child { margin-bottom: 0; }
+    select, input[type="range"] {
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.85rem;
+    }
     .kairo-bubble {
       background: #0f172a;
       border-left: 4px solid var(--accent);
@@ -55,14 +76,14 @@
       gap: 8px;
       margin-bottom: 18px;
     }
-    input, button {
+    input[type="text"], input[type="password"], button {
       width: 100%;
       padding: 12px;
       border-radius: 12px;
       border: 1px solid #334155;
       font-size: 0.95rem;
     }
-    input {
+    input[type="text"], input[type="password"] {
       background: #0f172a;
       color: var(--text);
       margin-bottom: 10px;
@@ -115,6 +136,21 @@
       <div class="subtitle">Biometric Voice Credential Guardian</div>
     </header>
 
+    <!-- Voice Controls: Gender & Speed -->
+    <div class="voice-settings">
+      <div class="voice-row">
+        <label for="voiceGender"><strong>Voice Style:</strong></label>
+        <select id="voiceGender" onchange="testVoice()">
+          <option value="woman">Woman's Voice</option>
+          <option value="man">Man's Voice</option>
+        </select>
+      </div>
+      <div class="voice-row">
+        <label for="voiceRate"><strong>Speed:</strong> <span id="rateLabel">0.80x (Slow & Clear)</span></label>
+        <input type="range" id="voiceRate" min="0.5" max="1.3" step="0.05" value="0.80" oninput="updateRateLabel()" onchange="testVoice()" />
+      </div>
+    </div>
+
     <div class="kairo-bubble" id="kairoMessage">
       "Scan your fingerprint ID below to unlock your Memory Wallet."
     </div>
@@ -142,14 +178,61 @@
   <script>
     let activeUser = null;
     const memoryVault = {};
+    let availableVoices = [];
+
+    function loadVoices() {
+      availableVoices = window.speechSynthesis.getVoices();
+    }
+
+    if ("speechSynthesis" in window) {
+      loadVoices();
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
+
+    function updateRateLabel() {
+      const rate = parseFloat(document.getElementById("voiceRate").value);
+      let desc = "Normal";
+      if (rate <= 0.70) desc = "Very Slow";
+      else if (rate <= 0.85) desc = "Slow & Clear";
+      else if (rate >= 1.15) desc = "Fast";
+      document.getElementById("rateLabel").textContent = `${rate.toFixed(2)}x (${desc})`;
+    }
+
+    function pickVoice(gender) {
+      const englishVoices = availableVoices.filter(v => v.lang.startsWith("en"));
+      const pool = englishVoices.length ? englishVoices : availableVoices;
+
+      const femaleHints = ["female", "woman", "samantha", "victoria", "zira", "aria", "jenny", "susan", "karen", "moira", "tessa", "google us english"];
+      const maleHints = ["male", "man", "david", "mark", "alex", "daniel", "fred", "guy", "christopher", "george", "oliver", "google uk english male"];
+
+      const hints = gender === "man" ? maleHints : femaleHints;
+      const match = pool.find(v => hints.some(h => v.name.toLowerCase().includes(h)));
+      return match || pool[0] || null;
+    }
 
     function speak(text) {
       document.getElementById("kairoMessage").textContent = `"${text}"`;
       if ("speechSynthesis" in window) {
         window.speechSynthesis.cancel();
         const utterance = new SpeechSynthesisUtterance(text);
+        const gender = document.getElementById("voiceGender").value;
+        const rate = parseFloat(document.getElementById("voiceRate").value);
+
+        const chosenVoice = pickVoice(gender);
+        if (chosenVoice) utterance.voice = chosenVoice;
+
+        // Slightly adjust pitch as fallback if device only has one default voice
+        utterance.pitch = gender === "man" ? 0.85 : 1.1;
+        utterance.rate = rate;
+
         window.speechSynthesis.speak(utterance);
       }
+    }
+
+    function testVoice() {
+      const gender = document.getElementById("voiceGender").value;
+      const label = gender === "man" ? "man's" : "woman's";
+      speak(`Voice updated. I am now speaking with a ${label} voice at your chosen speed.`);
     }
 
     function verifyBio() {
@@ -180,7 +263,7 @@
         const createdAt = memoryVault[service].createdAt;
         memoryVault[service] = {
           loginId,
-          password, // Old password permanently overwritten/deleted
+          password,
           hint,
           createdBy,
           createdAt,
@@ -215,26 +298,11 @@
 
     function speakFull(service) {
       const item = memoryVault[service];
-      speak(`For ${service}, your ID is ${item.loginId}, and your password is ${item.password}.`);
+      // Add slight pauses between characters so passwords are easier to catch
+      const spacedPassword = item.password.split("").join(" ");
+      speak(`For ${service}, your ID is ${item.loginId}. Your password is: ${spacedPassword}.`);
     }
 
     function renderVault() {
       const container = document.getElementById("entriesList");
       container.innerHTML = "";
-      for (const [service, item] of Object.entries(memoryVault)) {
-        container.innerHTML += `
-          <div class="entry-card">
-            <div class="entry-title">${service}</div>
-            <button class="secondary" onclick="speakHint('${service}')">Hear Memory Hint</button>
-            <button class="secondary" onclick="speakFull('${service}')">Speak Full ID & Password</button>
-            <div class="audit">
-              Created by: ${item.createdBy} (${item.createdAt})<br/>
-              Last updated by: ${item.updatedBy} (${item.updatedAt})
-            </div>
-          </div>
-        `;
-      }
-    }
-  </script>
-</body>
-</html>
