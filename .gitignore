@@ -1,1 +1,13 @@
+# My Memory eWallet sensitive local files
+ewallet.key
 ewallet_vault.enc
+voice_profiles.json
+*.key
+*.enc
+
+# Python cache and environment files
+__pycache__/
+*.py[cod]
+.env
+venv/
+.venv/
